@@ -19,6 +19,30 @@ jobs:
         run: |
           if [ -f proje.zip ]; then unzip -o proje.zip; fi
 
+      # Maven Central "429 Too Many Requests" verdiği için Google yansısını ekler
+      - name: Maven yansısı ekle
+        run: |
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  maven("https://maven-central.storage-download.googleapis.com/maven2/")
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  maven("https://maven-central.storage-download.googleapis.com/maven2/")
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "UsbVeriAktarma"
+          include(":app")
+          EOF
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -28,8 +52,9 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: APK derle
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: APK derle (hata olursa 1 kez daha dener)
+        run: |
+          gradle assembleDebug --no-daemon --stacktrace || (sleep 45 && gradle assembleDebug --no-daemon --stacktrace)
 
       - name: APK adını düzenle
         run: cp app/build/outputs/apk/debug/app-debug.apk USB-Veri-Aktarma.apk
@@ -37,3 +62,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: USB-Veri-Aktarma-APK
+          path: USB-Veri-Aktarma.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: USB Veri Aktarma v${{ github.run_number }}
+          files: USB-Veri-Aktarma.apk
